@@ -133,7 +133,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const query = teInput.trim();
   const teMatches = teSearch?.query === query ? teSearch.options : undefined;
   const teChoices = teMatches?.filter((value) => !te.includes(value)) ?? [];
-  const showTeSuggestions = teOpen && Boolean(query) && !disabled;
+  const showTeSuggestions = teOpen && !disabled;
   const showTeList = showTeSuggestions && teChoices.length > 0;
   const activeTeId = showTeList && teChoices[activeTeIndex] ? `te-option-${activeTeIndex}` : undefined;
 
@@ -144,13 +144,13 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   function addTechnicalEvent(title: string) {
     setTe((selected) => selected.includes(title) ? selected : [...selected, title]);
     setTeInput("");
-    setTeSearch(undefined);
+    setTeOpen(false);
     setActiveTeIndex(-1);
     setSubmission(undefined);
   }
 
   useEffect(() => {
-    if (!query) return;
+    if (!showTeSuggestions) return;
 
     let cancelled = false;
     const timer = window.setTimeout(() => {
@@ -158,12 +158,12 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
         (options) => { if (!cancelled) setTeSearch({ query, options }); },
         () => { if (!cancelled) setTeSearch({ query }); },
       );
-    }, 250);
+    }, query ? 250 : 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, showTeSuggestions]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -261,6 +261,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
               aria-controls={showTeList ? "te-suggestions" : undefined}
               aria-activedescendant={activeTeId} autoComplete="off"
               onFocus={() => setTeOpen(true)}
+              onClick={() => setTeOpen(true)}
               onBlur={() => {
                 setTeOpen(false);
                 setActiveTeIndex(-1);
@@ -305,8 +306,10 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
               </ul>
             )}
             {showTeSuggestions && !showTeList && (
-              <p className="te-search-feedback" role="status">{teSearch?.query !== query ? "Searching…" : !teMatches
-                ? "Search failed. Edit the search to retry." : "No available technical events match."}</p>
+              <p className="te-search-feedback" role="status">{teSearch?.query !== query
+                ? (query ? "Searching…" : "Loading technical events…")
+                : !teMatches ? "Search failed. Edit the search to retry."
+                  : "No available technical events match."}</p>
             )}
             {te.length > 0 && (
               <ul className="te-list" aria-label="Selected TE values">

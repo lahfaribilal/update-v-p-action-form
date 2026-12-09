@@ -51,9 +51,9 @@ export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> 
 }
 
 export async function searchTechnicalEvents(query: string): Promise<string[]> {
-  const page = await client(ProjectTechnicalEvent)
-    .where({ title: { $startsWith: query } })
-    .fetchPage({ $pageSize: 25, $select: ["title"] });
+  const events = client(ProjectTechnicalEvent);
+  const matches = query ? events.where({ title: { $startsWith: query } }) : events;
+  const page = await matches.fetchPage({ $pageSize: 25, $select: ["title"] });
   const titles = new Set<string>();
   for (const event of page.data) {
     if (event.title?.trim()) titles.add(event.title);
