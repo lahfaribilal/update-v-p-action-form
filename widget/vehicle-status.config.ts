@@ -8,6 +8,7 @@ export default defineConfig({
   name: "Update vehicle status",
   description: "Update the status of the vehicle project selected in Workshop.",
   type: "workshop",
+  permissions: ["allow-forms"],
   refreshHostDataOnAction: true,
   parameters: {
     projectConcerned: {
