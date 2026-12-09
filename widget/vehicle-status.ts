@@ -1,4 +1,4 @@
-import { $ontologyRid, vmCreateProjection } from "@custom-widget/sdk";
+import { $ontologyRid, VmVehicleManagementMain, vmCreateProjection } from "@custom-widget/sdk";
 import { ActionValidationError, createClient, type ObjectSet, type Osdk } from "@osdk/client";
 import { createFoundryWidgetTokenProvider } from "@osdk/widget.client";
 import type { projectType } from "./vehicle-status.config";
@@ -33,6 +33,7 @@ type ProjectSet = ObjectSet<typeof projectType>;
 export interface ProjectSelection {
   source: ProjectSet;
   project?: Project;
+  initialFields?: StatusFields;
   message?: string;
 }
 
@@ -56,9 +57,42 @@ export async function loadProjectSelection(
     return { source, message: "The selected project could not be loaded. Select it again to retry." };
   }
 
-  return project
-    ? { source, project }
-    : { source, message: "Select a project in the Workshop table." };
+  if (!project) return { source, message: "Select a project in the Workshop table." };
+
+  const initialFields: StatusFields = {
+    status: project.status ?? "",
+    operational: project._Operationnal ?? "",
+    historic: "",
+    location: "",
+    te: [],
+    troubleshooting: "",
+  };
+  const selection = { source, project, initialFields };
+  if (!project.pkLink?.trim()) {
+    return { ...selection, message: "The selected project has no main vehicle reference." };
+  }
+
+  try {
+    const matches = client(VmVehicleManagementMain).where({ title: project.pkLink });
+    let vehicleFields: Pick<StatusFields, "historic" | "location" | "te" | "troubleshooting"> | undefined;
+    for await (const vehicle of matches.asyncIter({
+      $select: ["historic", "location", "technicalEvents", "troubleshooting"],
+    })) {
+      if (signal.aborted) return { source };
+      if (vehicleFields) return { ...selection, message: "Multiple main vehicles match the selected project." };
+      vehicleFields = {
+        historic: vehicle.historic ?? "",
+        location: vehicle.location ?? "",
+        te: [...new Set<string>(vehicle.technicalEvents ?? [])],
+        troubleshooting: vehicle.troubleshooting ?? "",
+      };
+    }
+    return vehicleFields
+      ? { ...selection, initialFields: { ...initialFields, ...vehicleFields } }
+      : { ...selection, message: "No main vehicle matches the selected project." };
+  } catch {
+    return { ...selection, message: "Could not load the main vehicle. Select the project again to retry." };
+  }
 }
 
 const fieldLabels: Record<string, string> = {

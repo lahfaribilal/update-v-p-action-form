@@ -42,6 +42,8 @@ export function VehicleStatusWidget() {
     blockingMessage = selection?.source === projectSet && selection?.message
       ? selection.message
       : "Select a project in the Workshop table.";
+  } else if (selection?.message) {
+    blockingMessage = selection.message;
   } else if (!statusScope?.trim()) {
     blockingMessage = "Workshop has not supplied a status scope.";
   }
@@ -57,8 +59,9 @@ export function VehicleStatusWidget() {
 
   return (
     <StatusForm
-      key={JSON.stringify([project?.$primaryKey, statusScope])}
+      key={JSON.stringify([project?.$primaryKey, statusScope, selection?.message === undefined])}
       projectLabel={projectLabel}
+      initialFields={project ? selection?.initialFields : undefined}
       blockingMessage={blockingMessage}
       onSubmit={submit}
     />
@@ -67,34 +70,39 @@ export function VehicleStatusWidget() {
 
 interface StatusFormProps {
   projectLabel: string | undefined;
+  initialFields: StatusFields | undefined;
   blockingMessage: string | undefined;
   onSubmit: (fields: StatusFields) => Promise<string[]>;
 }
 
 type Submission = { type: "saving" | "saved" } | { type: "error"; messages: string[] };
 
-function ChoiceField({ name, label, options }: {
+function ChoiceField({ name, label, options, initialValue = "" }: {
   name: string;
   label: string;
   options: readonly Option[];
+  initialValue?: string;
 }) {
   return (
     <div className="field">
       <label htmlFor={name}>{label}<span className="required" aria-hidden="true"> *</span></label>
       {options.length > 0 ? (
-        <select id={name} name={name} defaultValue="" required>
+        <select id={name} name={name} defaultValue={initialValue} required>
           <option value="" disabled>Select an option</option>
+          {initialValue && !options.some(({ value }) => value === initialValue) && (
+            <option value={initialValue}>{initialValue}</option>
+          )}
           {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
         </select>
       ) : (
-        <input id={name} name={name} required placeholder="Enter a value" autoComplete="off" />
+        <input id={name} name={name} defaultValue={initialValue} required placeholder="Enter a value" autoComplete="off" />
       )}
     </div>
   );
 }
 
-function StatusForm({ projectLabel, blockingMessage, onSubmit }: StatusFormProps) {
-  const [te, setTe] = useState<string[]>([]);
+function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: StatusFormProps) {
+  const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
@@ -139,8 +147,7 @@ function StatusForm({ projectLabel, blockingMessage, onSubmit }: StatusFormProps
         setSubmission({ type: "error", messages });
         return;
       }
-      form.reset();
-      setTe([]);
+      setTe(fields.te);
       setTeInput("");
       setSubmission({ type: "saved" });
     } catch {
@@ -167,18 +174,18 @@ function StatusForm({ projectLabel, blockingMessage, onSubmit }: StatusFormProps
 
         <fieldset disabled={disabled} aria-label="Vehicle status details">
           <div className="field-pair">
-            <ChoiceField name="status" label="Status" options={statusOptions} />
-            <ChoiceField name="operational" label="%Operational" options={operationalOptions} />
+            <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
+            <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
           </div>
 
           <div className="field">
             <label htmlFor="historic">Historic</label>
-            <textarea id="historic" name="historic" rows={3} />
+            <textarea id="historic" name="historic" rows={3} defaultValue={initialFields?.historic ?? ""} />
           </div>
 
           <div className="field">
             <label htmlFor="location">Location</label>
-            <input id="location" name="location" />
+            <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
           </div>
 
           <div className="field">
@@ -225,7 +232,7 @@ function StatusForm({ projectLabel, blockingMessage, onSubmit }: StatusFormProps
 
           <div className="field">
             <label htmlFor="troubleshooting">Troubleshooting</label>
-            <input id="troubleshooting" name="troubleshooting" />
+            <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
           </div>
         </fieldset>
 
