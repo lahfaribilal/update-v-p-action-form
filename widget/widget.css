@@ -212,11 +212,14 @@ button:disabled { cursor: default; opacity: 0.55; }
 .notice.success { color: #14605a; background: var(--accent-surface); border-color: #c8e9e4; }
 
 .widget-footer {
-  display: flex;
-  justify-content: flex-end;
+  display: grid;
+  gap: 8px;
   padding-top: 10px;
   border-top: 1px solid #e4ecec;
 }
+
+.widget-footer .notice.error { max-height: 25vh; overflow-y: auto; }
+.widget-footer .primary { justify-self: end; }
 
 @media (max-height: 36rem) {
   .widget { padding-block: 14px 12px; }

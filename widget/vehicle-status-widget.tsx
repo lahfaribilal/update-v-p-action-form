@@ -217,7 +217,6 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const [activeTeIndex, setActiveTeIndex] = useState(-1);
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
-  const fieldsRef = useRef<HTMLDivElement>(null);
   const saving = submission?.type === "saving";
   const disabled = saving || blockingMessage !== undefined;
   const query = teInput.trim();
@@ -226,12 +225,6 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const showTeSuggestions = teOpen && !disabled;
   const showTeList = showTeSuggestions && teChoices.length > 0;
   const activeTeId = showTeList && teChoices[activeTeIndex] ? `te-option-${activeTeIndex}` : undefined;
-
-  useEffect(() => {
-    if (submission?.type === "error" || submission?.type === "saved") {
-      fieldsRef.current?.scrollTo({ top: 0 });
-    }
-  }, [submission]);
 
   useEffect(() => {
     if (activeTeId) document.getElementById(activeTeId)?.scrollIntoView({ block: "nearest" });
@@ -271,12 +264,13 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
     const operational = String(data.get("operational") ?? "");
     const startDate = dateOverride?.startDate ?? String(data.get("startDate") ?? "");
     const endDate = dateOverride?.endDate ?? String(data.get("endDate") ?? "");
-    if (!statusOptions.includes(status) || !operationalOptions.includes(operational)) {
-      setSubmission({ type: "error", messages: ["Select a status and an operational percentage."] });
-      return;
-    }
-    if (!startDate || !endDate) {
-      setSubmission({ type: "error", messages: ["Enter a start date and an end date."] });
+    const messages: string[] = [];
+    if (!statusOptions.includes(status)) messages.push("Select a status.");
+    if (!operationalOptions.includes(operational)) messages.push("Select an operational percentage.");
+    if (!startDate) messages.push("Enter a start date.");
+    if (!endDate) messages.push("Enter an end date.");
+    if (messages.length > 0) {
+      setSubmission({ type: "error", messages });
       return;
     }
 
@@ -317,20 +311,14 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
         <h1 id="widget-title">Update vehicle status</h1>
       </header>
 
-      <form onSubmit={submit} onChange={() => !saving && setSubmission(undefined)} aria-busy={saving}>
+      <form noValidate onSubmit={submit} onChange={() => !saving && setSubmission(undefined)}>
         <div className="project">
           <span id="project-label">Project concerned</span>
           <output aria-labelledby="project-label">{projectLabel ?? "No project selected"}</output>
         </div>
 
-        <div className="widget-fields" ref={fieldsRef} role="region" aria-label="Update fields" tabIndex={0}>
+        <div className="widget-fields" role="region" aria-label="Update fields" tabIndex={0}>
           {blockingMessage && <p className="notice" role="status">{blockingMessage}</p>}
-          {submission?.type === "error" && (
-            <div className="notice error" role="alert">
-              {submission.messages.map((message) => <p key={message}>{message}</p>)}
-            </div>
-          )}
-          {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
 
           <fieldset disabled={disabled} aria-label="Vehicle status details">
             <StatusField options={statusOptions} initialValue={initialFields?.status} onSelect={() => setSubmission(undefined)} />
@@ -442,6 +430,13 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
         </div>
 
         <footer className="widget-footer">
+          {submission?.type === "error" && (
+            <div className="notice error" role="alert" tabIndex={0}>
+              {submission.messages.map((message) => <p key={message}>{message}</p>)}
+            </div>
+          )}
+          {submission?.type === "saving" && <p className="notice" role="status">Submitting to Foundry…</p>}
+          {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
           <button className="primary" type="submit" disabled={disabled}>
             {saving ? "Submitting…" : "Submit update"}
           </button>
