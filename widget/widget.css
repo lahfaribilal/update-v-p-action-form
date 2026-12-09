@@ -99,10 +99,33 @@ button {
 button:disabled { cursor: default; opacity: 0.55; }
 .primary { min-height: 42px; color: #fff; background: var(--accent); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
-.secondary { color: #086561; background: var(--accent-surface); border-color: #c8e9e4; }
-.secondary:hover:not(:disabled) { background: #ddf4f0; }
+.te-suggestions {
+  max-height: 12rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
 
-.te-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.te-suggestions button {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.te-suggestions button:hover, .te-suggestions button[aria-selected="true"] {
+  color: var(--accent-hover);
+  background: var(--accent-surface);
+}
+
+.te-search-feedback { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .te-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 2px 0 0; list-style: none; }
 
 .te-list li {

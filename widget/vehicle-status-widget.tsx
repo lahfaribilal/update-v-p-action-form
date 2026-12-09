@@ -124,13 +124,30 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
   const [teSearch, setTeSearch] = useState<{ query: string; options?: string[] }>();
+  const [teOpen, setTeOpen] = useState(false);
+  const [activeTeIndex, setActiveTeIndex] = useState(-1);
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
   const saving = submission?.type === "saving";
   const disabled = saving || blockingMessage !== undefined;
   const query = teInput.trim();
   const teMatches = teSearch?.query === query ? teSearch.options : undefined;
-  const teChoices = teMatches?.filter((value) => !te.includes(value));
+  const teChoices = teMatches?.filter((value) => !te.includes(value)) ?? [];
+  const showTeSuggestions = teOpen && Boolean(query) && !disabled;
+  const showTeList = showTeSuggestions && teChoices.length > 0;
+  const activeTeId = showTeList && teChoices[activeTeIndex] ? `te-option-${activeTeIndex}` : undefined;
+
+  useEffect(() => {
+    if (activeTeId) document.getElementById(activeTeId)?.scrollIntoView({ block: "nearest" });
+  }, [activeTeId]);
+
+  function addTechnicalEvent(title: string) {
+    setTe((selected) => selected.includes(title) ? selected : [...selected, title]);
+    setTeInput("");
+    setTeSearch(undefined);
+    setActiveTeIndex(-1);
+    setSubmission(undefined);
+  }
 
   useEffect(() => {
     if (!query) return;
@@ -240,28 +257,56 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           <div className="field">
             <label htmlFor="te-search">TE</label>
             <input id="te-search" type="search" placeholder="Search technical events" value={teInput}
+              role="combobox" aria-autocomplete="list" aria-expanded={showTeList}
+              aria-controls={showTeList ? "te-suggestions" : undefined}
+              aria-activedescendant={activeTeId} autoComplete="off"
+              onFocus={() => setTeOpen(true)}
+              onBlur={() => {
+                setTeOpen(false);
+                setActiveTeIndex(-1);
+              }}
               onChange={(event) => {
                 const value = event.target.value;
                 if (value.trim() !== query) setTeSearch(undefined);
                 setTeInput(value);
+                setTeOpen(true);
+                setActiveTeIndex(-1);
               }}
               onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Escape" && showTeSuggestions) {
+                  event.preventDefault();
+                  setTeOpen(false);
+                  setActiveTeIndex(-1);
+                } else if (event.key === "Enter") {
+                  event.preventDefault();
+                  if (showTeList && teChoices[activeTeIndex]) addTechnicalEvent(teChoices[activeTeIndex]);
+                } else if (teChoices.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                  event.preventDefault();
+                  setTeOpen(true);
+                  const nextIndex = event.key === "ArrowDown"
+                    ? Math.min(activeTeIndex + 1, teChoices.length - 1)
+                    : activeTeIndex < 0 ? teChoices.length - 1 : Math.max(activeTeIndex - 1, 0);
+                  setActiveTeIndex(nextIndex);
+                }
               }}
             />
-            {query && (
-              <select aria-label="Add technical event" value="" disabled={!teChoices?.length}
-                onChange={(event) => {
-                  setTe([...te, event.target.value]);
-                  setTeInput("");
-                  setTeSearch(undefined);
-                }}
-              >
-                <option value="" disabled>{teSearch?.query !== query ? "Searching…" : !teMatches
-                  ? "Search failed. Edit the search to retry." : teChoices?.length
-                    ? "Select a technical event" : "No matching technical events"}</option>
-                {teChoices?.map((title) => <option key={title} value={title}>{title}</option>)}
-              </select>
+            {showTeList && (
+              <ul id="te-suggestions" className="te-suggestions" role="listbox" aria-label="Technical event suggestions">
+                {teChoices.map((title, index) => (
+                  <li key={title} role="presentation">
+                    <button type="button" role="option" tabIndex={-1} id={`te-option-${index}`}
+                      aria-selected={index === activeTeIndex}
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => addTechnicalEvent(title)}
+                    >{title}</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {showTeSuggestions && !showTeList && (
+              <p className="te-search-feedback" role="status">{teSearch?.query !== query ? "Searching…" : !teMatches
+                ? "Search failed. Edit the search to retry." : "No available technical events match."}</p>
             )}
             {te.length > 0 && (
               <ul className="te-list" aria-label="Selected TE values">
