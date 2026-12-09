@@ -33,7 +33,7 @@ const statusOrder = [
 ];
 
 const statusRanks = new Map(statusOrder.map((value, index) => [value.toLowerCase(), index]));
-export const operationalOptions: readonly string[] = ["0%", "25%", "75%", "100%"];
+export const operationalOptions: readonly string[] = ["0%", "25%", "50%", "75%", "100%"];
 
 export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> {
   const values = new Set<string>();
