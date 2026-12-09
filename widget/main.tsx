@@ -1,74 +1,37 @@
-import { $ontologyRid, vmCreateProjection } from "@custom-widget/sdk";
-import { ActionValidationError, createClient, type ObjectSet, type Osdk } from "@osdk/client";
-import { createFoundryWidgetTokenProvider } from "@osdk/widget.client";
 import { FoundryWidget, useFoundryWidgetContext } from "@osdk/widget.client-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import config, {
+import {
+  client,
+  loadProjectSelection,
   operationalOptions,
   statusOptions,
+  submitStatusUpdate,
   teOptions,
   type Option,
-  type projectType,
-} from "./vehicle-status.config";
+  type ProjectSelection,
+  type StatusFields,
+} from "./vehicle-status";
+import config from "./vehicle-status.config";
 import "./widget.css";
 
-const client = createClient(
-  window.location.origin,
-  $ontologyRid,
-  createFoundryWidgetTokenProvider(),
-);
-
 const useWidgetContext = useFoundryWidgetContext.withTypes<typeof config>();
-
-type Project = Osdk.Instance<typeof projectType>;
-type ProjectSet = ObjectSet<typeof projectType>;
-
-interface Selection {
-  source: ProjectSet;
-  project?: Project;
-  message?: string;
-}
 
 function VehicleStatusWidget() {
   const { parameters } = useWidgetContext();
   const projectSet = parameters.values.projectConcerned?.objectSet;
   const statusScope = parameters.values.statusScope;
-  const [selection, setSelection] = useState<Selection>();
+  const [selection, setSelection] = useState<ProjectSelection>();
 
   useEffect(() => {
     if (!projectSet) return;
 
-    let cancelled = false;
-    const source = projectSet;
-
-    async function loadSelection() {
-      const result: Selection = { source };
-      try {
-        let pageToken: string | undefined;
-        do {
-          const page = await source.fetchPage({ $pageSize: 2, $nextPageToken: pageToken });
-          if (cancelled) return;
-          if (page.data.length + Number(result.project !== undefined) > 1) {
-            result.project = undefined;
-            result.message = "Select exactly one project in the Workshop table.";
-            break;
-          }
-          result.project ??= page.data[0];
-          pageToken = page.nextPageToken;
-        } while (pageToken);
-        if (!result.project && !result.message) {
-          result.message = "Select a project in the Workshop table.";
-        }
-      } catch {
-        result.project = undefined;
-        result.message = "The selected project could not be loaded. Select it again to retry.";
-      }
-      if (!cancelled) setSelection(result);
-    }
-
-    void loadSelection();
-    return () => { cancelled = true; };
+    const controller = new AbortController();
+    const { signal } = controller;
+    void loadProjectSelection(projectSet, signal).then((result) => {
+      if (!signal.aborted) setSelection(result);
+    });
+    return () => controller.abort();
   }, [projectSet]);
 
   const project = projectSet ? selection?.project : undefined;
@@ -90,12 +53,7 @@ function VehicleStatusWidget() {
     if (blockingMessage || !project || !statusScope) {
       return [blockingMessage ?? "Select a project and check the Workshop status scope."];
     }
-    try {
-      await applyStatusUpdate(project, statusScope, fields);
-      return [];
-    } catch (error) {
-      return submitErrorMessages(error);
-    }
+    return submitStatusUpdate(project, statusScope, fields);
   }
 
   const projectLabel = project && (project.$title || String(project.$primaryKey));
@@ -108,66 +66,6 @@ function VehicleStatusWidget() {
       onSubmit={submit}
     />
   );
-}
-
-const fieldLabels: Record<string, string> = {
-  The_Project: "Project concerned",
-  new_parameter: "Vehicle management record",
-  Project_Projection: "Status scope",
-  Action_status: "Status",
-  new_parameter1: "%Operational",
-  StartDate: "Start date",
-  EndDate: "End date",
-  Histoic: "Historic",
-  location: "Location",
-  TE: "TE",
-  Troubleshooting: "Troubleshooting",
-  project: "Project",
-};
-
-async function applyStatusUpdate(project: Project, scope: string, fields: StatusFields): Promise<void> {
-  const parameters: Partial<vmCreateProjection.Params> = {
-    The_Project: project,
-    Project_Projection: scope,
-    Action_status: fields.status,
-    new_parameter1: fields.operational,
-    ...(fields.historic.trim() && { Histoic: fields.historic }),
-    ...(fields.location.trim() && { location: fields.location }),
-    ...(fields.te.length > 0 && { TE: fields.te }),
-    ...(fields.troubleshooting.trim() && { Troubleshooting: fields.troubleshooting }),
-  };
-
-  // The generated signature can be stricter than the active form. Foundry validates
-  // omitted inputs and evaluates any submission criteria for this scope.
-  await client(vmCreateProjection).applyAction(parameters as vmCreateProjection.Params, { $returnEdits: true });
-}
-
-function submitErrorMessages(error: unknown): string[] {
-  if (!(error instanceof ActionValidationError)) {
-    return ["Foundry did not confirm the fields. Check the record before trying again."];
-  }
-
-  const criteria = error.validation.submissionCriteria.flatMap((criterion) =>
-    criterion.result === "INVALID" && criterion.configuredFailureMessage
-      ? [criterion.configuredFailureMessage]
-      : [],
-  );
-  const invalidFields = Object.entries(error.validation.parameters)
-    .filter(([, parameter]) => parameter.result === "INVALID")
-    .map(([id]) => fieldLabels[id] ?? id);
-  if (invalidFields.length > 0) {
-    criteria.push(`Check these fields: ${invalidFields.join(", ")}.`);
-  }
-  return criteria.length > 0 ? [...new Set(criteria)] : ["Foundry rejected the fields."];
-}
-
-interface StatusFields {
-  status: string;
-  operational: string;
-  historic: string;
-  location: string;
-  te: string[];
-  troubleshooting: string;
 }
 
 interface StatusFormProps {
