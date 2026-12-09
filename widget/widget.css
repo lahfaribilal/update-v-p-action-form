@@ -15,13 +15,17 @@
 body { margin: 0; }
 
 .widget {
-  width: min(100%, 720px);
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 36rem);
+  max-height: min(34rem, 100vh);
+  max-height: min(34rem, 100dvh);
   margin-inline: auto;
   border-top: 4px solid #26b7ad;
-  padding: 24px clamp(16px, 5vw, 34px) 20px;
+  padding: 16px clamp(12px, 4vw, 24px) 12px;
 }
 
-.widget-header { margin-bottom: 22px; }
+.widget-header { margin-bottom: 12px; }
 
 h1 {
   margin: 0;
@@ -30,12 +34,28 @@ h1 {
   letter-spacing: -0.025em;
 }
 
-form { display: grid; gap: 20px; }
+.widget form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  gap: 10px;
+}
+
+.widget-fields {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 4px;
+}
 
 .project {
   display: grid;
   gap: 4px;
-  padding: 12px 15px;
+  padding: 8px 12px;
   background: var(--accent-surface);
   border: 1px solid #c8e9e4;
   border-radius: 8px;
@@ -52,7 +72,7 @@ form { display: grid; gap: 20px; }
 
 fieldset {
   display: grid;
-  gap: 16px;
+  gap: 12px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -165,7 +185,7 @@ button:disabled { cursor: default; opacity: 0.55; }
 .widget-footer {
   display: flex;
   justify-content: flex-end;
-  padding-top: 14px;
+  padding-top: 10px;
   border-top: 1px solid #e4ecec;
 }
 

@@ -128,6 +128,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const [activeTeIndex, setActiveTeIndex] = useState(-1);
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
+  const fieldsRef = useRef<HTMLDivElement>(null);
   const saving = submission?.type === "saving";
   const disabled = saving || blockingMessage !== undefined;
   const query = teInput.trim();
@@ -136,6 +137,12 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
   const showTeSuggestions = teOpen && !disabled;
   const showTeList = showTeSuggestions && teChoices.length > 0;
   const activeTeId = showTeList && teChoices[activeTeIndex] ? `te-option-${activeTeIndex}` : undefined;
+
+  useEffect(() => {
+    if (submission?.type === "error" || submission?.type === "saved") {
+      fieldsRef.current?.scrollTo({ top: 0 });
+    }
+  }, [submission]);
 
   useEffect(() => {
     if (activeTeId) document.getElementById(activeTeId)?.scrollIntoView({ block: "nearest" });
@@ -227,121 +234,123 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           <output aria-labelledby="project-label">{projectLabel ?? "No project selected"}</output>
         </div>
 
-        <fieldset disabled={disabled} aria-label="Vehicle status details">
-          <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
-          <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
-
-          {!dateOverride && (
-            <div className="field-pair">
-              <div className="field">
-                <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
-                <input id="startDate" name="startDate" type="date" required />
-              </div>
-              <div className="field">
-                <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
-                <input id="endDate" name="endDate" type="date" required />
-              </div>
+        <div className="widget-fields" ref={fieldsRef} role="region" aria-label="Update fields" tabIndex={0}>
+          {blockingMessage && <p className="notice" role="status">{blockingMessage}</p>}
+          {submission?.type === "error" && (
+            <div className="notice error" role="alert">
+              {submission.messages.map((message) => <p key={message}>{message}</p>)}
             </div>
           )}
+          {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
 
-          <div className="field">
-            <label htmlFor="historic">Historic</label>
-            <textarea id="historic" name="historic" rows={3} defaultValue={initialFields?.historic ?? ""} />
-          </div>
+          <fieldset disabled={disabled} aria-label="Vehicle status details">
+            <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
+            <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
 
-          <div className="field">
-            <label htmlFor="location">Location</label>
-            <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
-          </div>
+            {!dateOverride && (
+              <div className="field-pair">
+                <div className="field">
+                  <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
+                  <input id="startDate" name="startDate" type="date" required />
+                </div>
+                <div className="field">
+                  <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
+                  <input id="endDate" name="endDate" type="date" required />
+                </div>
+              </div>
+            )}
 
-          <div className="field">
-            <label htmlFor="te-search">TE</label>
-            <input id="te-search" type="search" placeholder="Search technical events" value={teInput}
-              role="combobox" aria-autocomplete="list" aria-expanded={showTeList}
-              aria-controls={showTeList ? "te-suggestions" : undefined}
-              aria-activedescendant={activeTeId} autoComplete="off"
-              onFocus={() => setTeOpen(true)}
-              onClick={() => setTeOpen(true)}
-              onBlur={() => {
-                setTeOpen(false);
-                setActiveTeIndex(-1);
-              }}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value.trim() !== query) setTeSearch(undefined);
-                setTeInput(value);
-                setTeOpen(true);
-                setActiveTeIndex(-1);
-              }}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if (event.key === "Escape" && showTeSuggestions) {
-                  event.preventDefault();
+            <div className="field">
+              <label htmlFor="historic">Historic</label>
+              <textarea id="historic" name="historic" rows={3} defaultValue={initialFields?.historic ?? ""} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="location">Location</label>
+              <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="te-search">TE</label>
+              <input id="te-search" type="search" placeholder="Search technical events" value={teInput}
+                role="combobox" aria-autocomplete="list" aria-expanded={showTeList}
+                aria-controls={showTeList ? "te-suggestions" : undefined}
+                aria-activedescendant={activeTeId} autoComplete="off"
+                onFocus={() => setTeOpen(true)}
+                onClick={() => setTeOpen(true)}
+                onBlur={() => {
                   setTeOpen(false);
                   setActiveTeIndex(-1);
-                } else if (event.key === "Enter") {
-                  event.preventDefault();
-                  if (showTeList && teChoices[activeTeIndex]) addTechnicalEvent(teChoices[activeTeIndex]);
-                } else if (teChoices.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-                  event.preventDefault();
+                }}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value.trim() !== query) setTeSearch(undefined);
+                  setTeInput(value);
                   setTeOpen(true);
-                  const nextIndex = event.key === "ArrowDown"
-                    ? Math.min(activeTeIndex + 1, teChoices.length - 1)
-                    : activeTeIndex < 0 ? teChoices.length - 1 : Math.max(activeTeIndex - 1, 0);
-                  setActiveTeIndex(nextIndex);
-                }
-              }}
-            />
-            {showTeList && (
-              <ul id="te-suggestions" className="te-suggestions" role="listbox" aria-label="Technical event suggestions">
-                {teChoices.map((title, index) => (
-                  <li key={title} role="presentation">
-                    <button type="button" role="option" tabIndex={-1} id={`te-option-${index}`}
-                      aria-selected={index === activeTeIndex}
-                      onPointerDown={(event) => event.preventDefault()}
-                      onClick={() => addTechnicalEvent(title)}
-                    >{title}</button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {showTeSuggestions && !showTeList && (
-              <p className="te-search-feedback" role="status">{teSearch?.query !== query
-                ? (query ? "Searching…" : "Loading technical events…")
-                : !teMatches ? "Search failed. Edit the search to retry."
-                  : "No available technical events match."}</p>
-            )}
-            {te.length > 0 && (
-              <ul className="te-list" aria-label="Selected TE values">
-                {te.map((value) => {
-                  const label = value;
-                  return (
-                    <li key={value}>
-                      <span>{label}</span>
-                      <button type="button" aria-label={`Remove ${label}`} onClick={() => {
-                        setTe(te.filter((entry) => entry !== value));
-                        setSubmission(undefined);
-                      }}>×</button>
+                  setActiveTeIndex(-1);
+                }}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Escape" && showTeSuggestions) {
+                    event.preventDefault();
+                    setTeOpen(false);
+                    setActiveTeIndex(-1);
+                  } else if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (showTeList && teChoices[activeTeIndex]) addTechnicalEvent(teChoices[activeTeIndex]);
+                  } else if (teChoices.length > 0 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                    event.preventDefault();
+                    setTeOpen(true);
+                    const nextIndex = event.key === "ArrowDown"
+                      ? Math.min(activeTeIndex + 1, teChoices.length - 1)
+                      : activeTeIndex < 0 ? teChoices.length - 1 : Math.max(activeTeIndex - 1, 0);
+                    setActiveTeIndex(nextIndex);
+                  }
+                }}
+              />
+              {showTeList && (
+                <ul id="te-suggestions" className="te-suggestions" role="listbox" aria-label="Technical event suggestions">
+                  {teChoices.map((title, index) => (
+                    <li key={title} role="presentation">
+                      <button type="button" role="option" tabIndex={-1} id={`te-option-${index}`}
+                        aria-selected={index === activeTeIndex}
+                        onPointerDown={(event) => event.preventDefault()}
+                        onClick={() => addTechnicalEvent(title)}
+                      >{title}</button>
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+                  ))}
+                </ul>
+              )}
+              {showTeSuggestions && !showTeList && (
+                <p className="te-search-feedback" role="status">{teSearch?.query !== query
+                  ? (query ? "Searching…" : "Loading technical events…")
+                  : !teMatches ? "Search failed. Edit the search to retry."
+                    : "No available technical events match."}</p>
+              )}
+              {te.length > 0 && (
+                <ul className="te-list" aria-label="Selected TE values">
+                  {te.map((value) => {
+                    const label = value;
+                    return (
+                      <li key={value}>
+                        <span>{label}</span>
+                        <button type="button" aria-label={`Remove ${label}`} onClick={() => {
+                          setTe(te.filter((entry) => entry !== value));
+                          setSubmission(undefined);
+                        }}>×</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
 
-          <div className="field">
-            <label htmlFor="troubleshooting">Troubleshooting</label>
-            <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
-          </div>
-        </fieldset>
-
-        {blockingMessage && <p className="notice" role="status">{blockingMessage}</p>}
-        {submission?.type === "error" && (
-          <div className="notice error" role="alert">
-            {submission.messages.map((message) => <p key={message}>{message}</p>)}
-          </div>
-        )}
-        {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
+            <div className="field">
+              <label htmlFor="troubleshooting">Troubleshooting</label>
+              <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
+            </div>
+          </fieldset>
+        </div>
 
         <footer className="widget-footer">
           <button className="primary" type="submit" disabled={disabled}>
