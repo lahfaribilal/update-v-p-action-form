@@ -17,15 +17,15 @@ body { margin: 0; }
 .widget {
   display: flex;
   flex-direction: column;
-  width: min(100%, 36rem);
-  max-height: min(34rem, 100vh);
-  max-height: min(34rem, 100dvh);
+  width: min(100%, 40rem);
+  max-height: 100vh;
+  max-height: 100dvh;
   margin-inline: auto;
   border-top: 4px solid #26b7ad;
-  padding: 16px clamp(12px, 4vw, 24px) 12px;
+  padding: 24px clamp(16px, 4vw, 28px) 20px;
 }
 
-.widget-header { margin-bottom: 12px; }
+.widget-header { margin-bottom: 18px; }
 
 h1 {
   margin: 0;
@@ -38,7 +38,7 @@ h1 {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
-  gap: 10px;
+  gap: 16px;
 }
 
 .widget-fields {
@@ -48,14 +48,14 @@ h1 {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  scrollbar-gutter: stable;
   padding: 4px;
+  margin-inline: -4px;
 }
 
 .project {
   display: grid;
   gap: 4px;
-  padding: 8px 12px;
+  padding: 12px 15px;
   background: var(--accent-surface);
   border: 1px solid #c8e9e4;
   border-radius: 8px;
@@ -72,7 +72,7 @@ h1 {
 
 fieldset {
   display: grid;
-  gap: 12px;
+  gap: 16px;
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -187,6 +187,12 @@ button:disabled { cursor: default; opacity: 0.55; }
   justify-content: flex-end;
   padding-top: 10px;
   border-top: 1px solid #e4ecec;
+}
+
+@media (max-height: 36rem) {
+  .widget { padding-block: 14px 12px; }
+  .widget-header { margin-bottom: 12px; }
+  .widget form { gap: 10px; }
 }
 
 @media (max-width: 360px) {
