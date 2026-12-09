@@ -1,4 +1,10 @@
-import { $ontologyRid, VmVehicleManagementMain, vmCreateProjection } from "@custom-widget/sdk";
+import {
+  $ontologyRid,
+  HiddenVehicleManagementDropdownMapping,
+  ProjectTechnicalEvent,
+  VmVehicleManagementMain,
+  vmCreateProjection,
+} from "@custom-widget/sdk";
 import { ActionValidationError, createClient, type ObjectSet, type Osdk } from "@osdk/client";
 import { createFoundryWidgetTokenProvider } from "@osdk/widget.client";
 import type { projectType } from "./vehicle-status.config";
@@ -9,14 +15,51 @@ export const client = createClient(
   createFoundryWidgetTokenProvider(),
 );
 
-export interface Option {
-  value: string;
-  label: string;
+const statusOrder = [
+  "Customer Usage",
+  "Functional partial",
+  "Blocking point",
+  "Workshop activities",
+  "In transit / Shipment",
+  "Flying Test",
+  "Update xCU",
+  "Commissioning Phase 1",
+  "Commissioning Phase 2",
+  "Commissioning Phase 3",
+  "Commissioning Phase 4",
+  "Commissioning Phase 5",
+  "General Assembly",
+  "Scrapped",
+];
+
+const statusRanks = new Map(statusOrder.map((value, index) => [value.toLowerCase(), index]));
+export const operationalOptions: readonly string[] = ["0%", "25%", "75%", "100%"];
+
+export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> {
+  const values = new Set<string>();
+  for await (const mapping of client(HiddenVehicleManagementDropdownMapping).asyncIter({
+    $select: ["newStatus"],
+  })) {
+    if (signal.aborted) return [];
+    if (mapping.newStatus?.trim()) values.add(mapping.newStatus);
+  }
+  return [...values].sort((left, right) => {
+    const leftRank = statusRanks.get(left.toLowerCase()) ?? statusOrder.length;
+    const rightRank = statusRanks.get(right.toLowerCase()) ?? statusOrder.length;
+    return leftRank - rightRank || left.localeCompare(right);
+  });
 }
 
-export const statusOptions: readonly Option[] = [];
-export const operationalOptions: readonly Option[] = [];
-export const teOptions: readonly Option[] = [];
+export async function searchTechnicalEvents(query: string): Promise<string[]> {
+  const page = await client(ProjectTechnicalEvent)
+    .where({ title: { $startsWith: query } })
+    .fetchPage({ $pageSize: 25, $select: ["title"] });
+  const titles = new Set<string>();
+  for (const event of page.data) {
+    if (event.title?.trim()) titles.add(event.title);
+  }
+  return [...titles].sort((left, right) => left.localeCompare(right));
+}
 
 export interface StatusFields {
   status: string;
@@ -25,6 +68,11 @@ export interface StatusFields {
   location: string;
   te: string[];
   troubleshooting: string;
+}
+
+export interface StatusUpdateFields extends StatusFields {
+  startDate: vmCreateProjection.Params["StartDate"];
+  endDate: vmCreateProjection.Params["EndDate"];
 }
 
 type Project = Osdk.Instance<typeof projectType>;
@@ -113,22 +161,23 @@ const fieldLabels: Record<string, string> = {
 export async function submitStatusUpdate(
   project: Project,
   scope: string,
-  fields: StatusFields,
+  fields: StatusUpdateFields,
 ): Promise<string[]> {
-  const parameters: Partial<vmCreateProjection.Params> = {
+  const parameters: vmCreateProjection.Params = {
     The_Project: project,
     Project_Projection: scope,
     Action_status: fields.status,
     new_parameter1: fields.operational,
-    ...(fields.historic.trim() && { Histoic: fields.historic }),
-    ...(fields.location.trim() && { location: fields.location }),
-    ...(fields.te.length > 0 && { TE: fields.te }),
-    ...(fields.troubleshooting.trim() && { Troubleshooting: fields.troubleshooting }),
+    StartDate: fields.startDate,
+    EndDate: fields.endDate,
+    Histoic: fields.historic.trim() ? fields.historic : null,
+    location: fields.location.trim() ? fields.location : null,
+    TE: fields.te,
+    Troubleshooting: fields.troubleshooting.trim() ? fields.troubleshooting : null,
   };
 
   try {
-    // Foundry evaluates omitted inputs and submission criteria for this scope.
-    await client(vmCreateProjection).applyAction(parameters as vmCreateProjection.Params, {
+    await client(vmCreateProjection).applyAction(parameters, {
       $returnEdits: true,
     });
     return [];

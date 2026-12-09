@@ -2,13 +2,13 @@ import { useFoundryWidgetContext } from "@osdk/widget.client-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   loadProjectSelection,
+  loadStatusOptions,
   operationalOptions,
-  statusOptions,
+  searchTechnicalEvents,
   submitStatusUpdate,
-  teOptions,
-  type Option,
   type ProjectSelection,
   type StatusFields,
+  type StatusUpdateFields,
 } from "./vehicle-status";
 import config from "./vehicle-status.config";
 
@@ -19,6 +19,21 @@ export function VehicleStatusWidget() {
   const projectSet = parameters.values.projectConcerned?.objectSet;
   const statusScope = parameters.values.statusScope;
   const [selection, setSelection] = useState<ProjectSelection>();
+  const [statuses, setStatuses] = useState<{ options?: string[]; error?: string }>({});
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    void loadStatusOptions(signal).then(
+      (options) => {
+        if (!signal.aborted) setStatuses({ options });
+      },
+      () => {
+        if (!signal.aborted) setStatuses({ error: "Status options could not be loaded. Reload the widget to retry." });
+      },
+    );
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!projectSet) return;
@@ -46,9 +61,13 @@ export function VehicleStatusWidget() {
     blockingMessage = selection.message;
   } else if (!statusScope?.trim()) {
     blockingMessage = "Workshop has not supplied a status scope.";
+  } else if (!statuses.options) {
+    blockingMessage = statuses.error ?? "Loading status options…";
+  } else if (statuses.options.length === 0) {
+    blockingMessage = "The Ontology mapping returned no status options.";
   }
 
-  async function submit(fields: StatusFields): Promise<string[]> {
+  async function submit(fields: StatusUpdateFields): Promise<string[]> {
     if (blockingMessage || !project || !statusScope) {
       return [blockingMessage ?? "Select a project and check the Workshop status scope."];
     }
@@ -59,9 +78,10 @@ export function VehicleStatusWidget() {
 
   return (
     <StatusForm
-      key={JSON.stringify([project?.$primaryKey, statusScope, selection?.message === undefined])}
+      key={JSON.stringify([project?.$primaryKey, statusScope, !selection?.message, Boolean(statuses.options)])}
       projectLabel={projectLabel}
       initialFields={project ? selection?.initialFields : undefined}
+      statusOptions={statuses.options ?? []}
       blockingMessage={blockingMessage}
       onSubmit={submit}
     />
@@ -71,8 +91,9 @@ export function VehicleStatusWidget() {
 interface StatusFormProps {
   projectLabel: string | undefined;
   initialFields: StatusFields | undefined;
+  statusOptions: readonly string[];
   blockingMessage: string | undefined;
-  onSubmit: (fields: StatusFields) => Promise<string[]>;
+  onSubmit: (fields: StatusUpdateFields) => Promise<string[]>;
 }
 
 type Submission = { type: "saving" | "saved" } | { type: "error"; messages: string[] };
@@ -80,41 +101,49 @@ type Submission = { type: "saving" | "saved" } | { type: "error"; messages: stri
 function ChoiceField({ name, label, options, initialValue = "" }: {
   name: string;
   label: string;
-  options: readonly Option[];
+  options: readonly string[];
   initialValue?: string;
 }) {
+  const caseMatches = options.filter((value) => value.toLowerCase() === initialValue.toLowerCase());
+  const selected = options.includes(initialValue) ? initialValue : caseMatches.length === 1 ? caseMatches[0] : "";
   return (
     <div className="field">
       <label htmlFor={name}>{label}<span className="required" aria-hidden="true"> *</span></label>
-      {options.length > 0 ? (
-        <select id={name} name={name} defaultValue={initialValue} required>
-          <option value="" disabled>Select an option</option>
-          {initialValue && !options.some(({ value }) => value === initialValue) && (
-            <option value={initialValue}>{initialValue}</option>
-          )}
-          {options.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-        </select>
-      ) : (
-        <input id={name} name={name} defaultValue={initialValue} required placeholder="Enter a value" autoComplete="off" />
-      )}
+      <select id={name} name={name} defaultValue={selected} required>
+        <option value="" disabled>{initialValue && !selected ? `Select an option (stored: ${initialValue})` : "Select an option"}</option>
+        {options.map((value) => <option key={value} value={value}>{value}</option>)}
+      </select>
     </div>
   );
 }
 
-function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: StatusFormProps) {
+function StatusForm({ projectLabel, initialFields, statusOptions, blockingMessage, onSubmit }: StatusFormProps) {
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
+  const [teSearch, setTeSearch] = useState<{ query: string; options?: string[] }>();
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
   const saving = submission?.type === "saving";
   const disabled = saving || blockingMessage !== undefined;
+  const query = teInput.trim();
+  const teMatches = teSearch?.query === query ? teSearch.options : undefined;
+  const teChoices = teMatches?.filter((value) => !te.includes(value));
 
-  function addTe(value: string) {
-    const entry = teOptions.length > 0 ? value : value.trim();
-    if (entry && !te.includes(entry)) setTe([...te, entry]);
-    setTeInput("");
-    setSubmission(undefined);
-  }
+  useEffect(() => {
+    if (!query) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void searchTechnicalEvents(query).then(
+        (options) => { if (!cancelled) setTeSearch({ query, options }); },
+        () => { if (!cancelled) setTeSearch({ query }); },
+      );
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -124,18 +153,21 @@ function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: 
     const data = new FormData(form);
     const status = String(data.get("status") ?? "");
     const operational = String(data.get("operational") ?? "");
-    if (!status.trim() || !operational.trim()) {
-      setSubmission({ type: "error", messages: ["Enter a status and an operational percentage."] });
+    const startDate = String(data.get("startDate") ?? "");
+    const endDate = String(data.get("endDate") ?? "");
+    if (!statusOptions.includes(status) || !operationalOptions.includes(operational) || !startDate || !endDate) {
+      setSubmission({ type: "error", messages: ["Select a status, operational percentage, start date, and end date."] });
       return;
     }
 
-    const pendingTe = teInput.trim();
-    const fields: StatusFields = {
-      status: statusOptions.length > 0 ? status : status.trim(),
-      operational: operationalOptions.length > 0 ? operational : operational.trim(),
+    const fields: StatusUpdateFields = {
+      status,
+      operational,
+      startDate,
+      endDate,
       historic: String(data.get("historic") ?? ""),
       location: String(data.get("location") ?? ""),
-      te: pendingTe && !te.includes(pendingTe) ? [...te, pendingTe] : te,
+      te,
       troubleshooting: String(data.get("troubleshooting") ?? ""),
     };
 
@@ -147,7 +179,6 @@ function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: 
         setSubmission({ type: "error", messages });
         return;
       }
-      setTe(fields.te);
       setTeInput("");
       setSubmission({ type: "saved" });
     } catch {
@@ -178,6 +209,17 @@ function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: 
             <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
           </div>
 
+          <div className="field-pair">
+            <div className="field">
+              <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
+              <input id="startDate" name="startDate" type="date" required />
+            </div>
+            <div className="field">
+              <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
+              <input id="endDate" name="endDate" type="date" required />
+            </div>
+          </div>
+
           <div className="field">
             <label htmlFor="historic">Historic</label>
             <textarea id="historic" name="historic" rows={3} defaultValue={initialFields?.historic ?? ""} />
@@ -189,33 +231,35 @@ function StatusForm({ projectLabel, initialFields, blockingMessage, onSubmit }: 
           </div>
 
           <div className="field">
-            <label htmlFor="te">TE</label>
-            {teOptions.length > 0 ? (
-              <select id="te" value="" onChange={(event) => addTe(event.target.value)}>
-                <option value="" disabled>Select a TE</option>
-                {teOptions.filter(({ value }) => !te.includes(value)).map(({ value, label }) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
+            <label htmlFor="te-search">TE</label>
+            <input id="te-search" type="search" placeholder="Search technical events" value={teInput}
+              onChange={(event) => {
+                const value = event.target.value;
+                if (value.trim() !== query) setTeSearch(undefined);
+                setTeInput(value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+              }}
+            />
+            {query && (
+              <select aria-label="Add technical event" value="" disabled={!teChoices?.length}
+                onChange={(event) => {
+                  setTe([...te, event.target.value]);
+                  setTeInput("");
+                  setTeSearch(undefined);
+                }}
+              >
+                <option value="" disabled>{teSearch?.query !== query ? "Searching…" : !teMatches
+                  ? "Search failed. Edit the search to retry." : teChoices?.length
+                    ? "Select a technical event" : "No matching technical events"}</option>
+                {teChoices?.map((title) => <option key={title} value={title}>{title}</option>)}
               </select>
-            ) : (
-              <div className="te-entry">
-                <input id="te" placeholder="Enter a TE" value={teInput}
-                  onChange={(event) => setTeInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                      event.preventDefault();
-                      addTe(teInput);
-                    }
-                  }}
-                />
-                <button type="button" className="secondary" disabled={!teInput.trim()}
-                  onClick={() => addTe(teInput)}>Add</button>
-              </div>
             )}
             {te.length > 0 && (
               <ul className="te-list" aria-label="Selected TE values">
                 {te.map((value) => {
-                  const label = teOptions.find((option) => option.value === value)?.label ?? value;
+                  const label = value;
                   return (
                     <li key={value}>
                       <span>{label}</span>
