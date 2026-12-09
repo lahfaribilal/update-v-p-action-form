@@ -126,8 +126,8 @@ button {
 button:disabled { cursor: default; opacity: 0.55; }
 .primary { min-height: 42px; color: #fff; background: var(--accent); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
-.help-button { color: var(--accent-hover); background: #fff; border-color: var(--border); }
-.help-button:hover { background: var(--accent-surface); }
+.secondary { color: var(--accent-hover); background: #fff; border-color: var(--border); }
+.secondary:hover:not(:disabled) { background: var(--accent-surface); }
 .status-trigger {
   display: flex;
   align-items: center;
@@ -228,7 +228,7 @@ button:disabled { cursor: default; opacity: 0.55; }
 }
 
 .widget-footer .notice.error { max-height: 25vh; overflow-y: auto; }
-.widget-footer .primary { justify-self: end; }
+.widget-footer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
 @media (max-height: 36rem) {
   .widget { padding-block: 14px 12px; }
@@ -238,5 +238,5 @@ button:disabled { cursor: default; opacity: 0.55; }
 
 @media (max-width: 360px) {
   .field-pair { grid-template-columns: 1fr; }
-  .primary { width: 100%; }
+  .widget-footer-actions .primary { flex: 1; }
 }

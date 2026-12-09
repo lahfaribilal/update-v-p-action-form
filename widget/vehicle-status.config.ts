@@ -26,5 +26,13 @@ export default defineConfig({
       displayName: "View help status interface",
       parameterUpdateIds: [],
     },
+    updateSucceeded: {
+      displayName: "Update succeeded",
+      parameterUpdateIds: [],
+    },
+    closeForm: {
+      displayName: "Close form",
+      parameterUpdateIds: [],
+    },
   },
 });

@@ -89,6 +89,8 @@ export function VehicleStatusWidget() {
       blockingMessage={blockingMessage}
       onSubmit={submit}
       onViewHelp={() => emitEvent("viewHelpStatusInterface", { parameterUpdates: {} })}
+      onUpdateSucceeded={() => emitEvent("updateSucceeded", { parameterUpdates: {} })}
+      onClose={() => emitEvent("closeForm", { parameterUpdates: {} })}
     />
   );
 }
@@ -101,6 +103,8 @@ interface StatusFormProps {
   blockingMessage: string | undefined;
   onSubmit: (fields: StatusUpdateFields) => Promise<string[]>;
   onViewHelp: () => void;
+  onUpdateSucceeded: () => void;
+  onClose: () => void;
 }
 
 type Submission = { type: "saving" | "saved" } | { type: "error"; messages: string[] };
@@ -210,7 +214,10 @@ function ChoiceField({ name, label, options, initialValue = "" }: {
   );
 }
 
-function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, blockingMessage, onSubmit, onViewHelp }: StatusFormProps) {
+function StatusForm({
+  projectLabel, initialFields, statusOptions, dateOverride, blockingMessage,
+  onSubmit, onViewHelp, onUpdateSucceeded, onClose,
+}: StatusFormProps) {
   const [status, setStatus] = useState(() => getInitialChoice(statusOptions, initialFields?.status ?? ""));
   const showOperational = requiresOperational(status);
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
@@ -294,23 +301,25 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
         setSubmission({ type: "error", messages });
         return;
       }
-      setTeInput("");
-      setSubmission({ type: "saved" });
     } catch {
       setSubmission({
         type: "error",
         messages: ["The update could not be confirmed. Check the record before trying again."],
       });
+      return;
     } finally {
       inFlight.current = false;
     }
+    setTeInput("");
+    setSubmission({ type: "saved" });
+    onUpdateSucceeded();
   }
 
   return (
     <main className="widget" aria-labelledby="widget-title">
       <header className="widget-header">
         <h1 id="widget-title">Update vehicle status</h1>
-        <button className="help-button" type="button" onClick={onViewHelp}>View help status interface</button>
+        <button className="secondary" type="button" onClick={onViewHelp}>View help status interface</button>
       </header>
 
       <form onChange={() => !saving && setSubmission(undefined)}>
@@ -444,9 +453,12 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           )}
           {submission?.type === "saving" && <p className="notice" role="status">Submitting to Foundry…</p>}
           {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
-          <button className="primary" type="button" onClick={submit} disabled={disabled}>
-            {saving ? "Submitting…" : "Submit update"}
-          </button>
+          <div className="widget-footer-actions">
+            <button className="secondary" type="button" onClick={onClose} disabled={saving}>Close</button>
+            <button className="primary" type="button" onClick={submit} disabled={disabled}>
+              {saving ? "Submitting…" : "Submit update"}
+            </button>
+          </div>
         </footer>
       </form>
     </main>
