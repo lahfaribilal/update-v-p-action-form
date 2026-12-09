@@ -1,6 +1,7 @@
 import { useFoundryWidgetContext } from "@osdk/widget.client-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  getDateOverride,
   loadProjectSelection,
   loadStatusOptions,
   operationalOptions,
@@ -82,6 +83,7 @@ export function VehicleStatusWidget() {
       projectLabel={projectLabel}
       initialFields={project ? selection?.initialFields : undefined}
       statusOptions={statuses.options ?? []}
+      dateOverride={getDateOverride(statusScope)}
       blockingMessage={blockingMessage}
       onSubmit={submit}
     />
@@ -92,6 +94,7 @@ interface StatusFormProps {
   projectLabel: string | undefined;
   initialFields: StatusFields | undefined;
   statusOptions: readonly string[];
+  dateOverride: ReturnType<typeof getDateOverride>;
   blockingMessage: string | undefined;
   onSubmit: (fields: StatusUpdateFields) => Promise<string[]>;
 }
@@ -117,7 +120,7 @@ function ChoiceField({ name, label, options, initialValue = "" }: {
   );
 }
 
-function StatusForm({ projectLabel, initialFields, statusOptions, blockingMessage, onSubmit }: StatusFormProps) {
+function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, blockingMessage, onSubmit }: StatusFormProps) {
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
   const [teSearch, setTeSearch] = useState<{ query: string; options?: string[] }>();
@@ -153,10 +156,14 @@ function StatusForm({ projectLabel, initialFields, statusOptions, blockingMessag
     const data = new FormData(form);
     const status = String(data.get("status") ?? "");
     const operational = String(data.get("operational") ?? "");
-    const startDate = String(data.get("startDate") ?? "");
-    const endDate = String(data.get("endDate") ?? "");
-    if (!statusOptions.includes(status) || !operationalOptions.includes(operational) || !startDate || !endDate) {
-      setSubmission({ type: "error", messages: ["Select a status, operational percentage, start date, and end date."] });
+    const startDate = dateOverride?.startDate ?? String(data.get("startDate") ?? "");
+    const endDate = dateOverride?.endDate ?? String(data.get("endDate") ?? "");
+    if (!statusOptions.includes(status) || !operationalOptions.includes(operational)) {
+      setSubmission({ type: "error", messages: ["Select a status and an operational percentage."] });
+      return;
+    }
+    if (!startDate || !endDate) {
+      setSubmission({ type: "error", messages: ["Enter a start date and an end date."] });
       return;
     }
 
@@ -204,21 +211,21 @@ function StatusForm({ projectLabel, initialFields, statusOptions, blockingMessag
         </div>
 
         <fieldset disabled={disabled} aria-label="Vehicle status details">
-          <div className="field-pair">
-            <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
-            <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
-          </div>
+          <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
+          <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
 
-          <div className="field-pair">
-            <div className="field">
-              <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
-              <input id="startDate" name="startDate" type="date" required />
+          {!dateOverride && (
+            <div className="field-pair">
+              <div className="field">
+                <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
+                <input id="startDate" name="startDate" type="date" required />
+              </div>
+              <div className="field">
+                <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
+                <input id="endDate" name="endDate" type="date" required />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
-              <input id="endDate" name="endDate" type="date" required />
-            </div>
-          </div>
+          )}
 
           <div className="field">
             <label htmlFor="historic">Historic</label>

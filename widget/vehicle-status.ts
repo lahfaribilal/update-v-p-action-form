@@ -70,9 +70,20 @@ export interface StatusFields {
   troubleshooting: string;
 }
 
-export interface StatusUpdateFields extends StatusFields {
+interface StatusDates {
   startDate: vmCreateProjection.Params["StartDate"];
   endDate: vmCreateProjection.Params["EndDate"];
+}
+
+export type StatusUpdateFields = StatusFields & StatusDates;
+
+const currentStatusDates: StatusDates = {
+  startDate: "2026-02-25",
+  endDate: "2026-02-27",
+};
+
+export function getDateOverride(scope: string | undefined): StatusDates | undefined {
+  return !scope?.trim() || scope === "Current status" ? currentStatusDates : undefined;
 }
 
 type Project = Osdk.Instance<typeof projectType>;
