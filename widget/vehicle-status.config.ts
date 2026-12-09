@@ -17,7 +17,7 @@ function findProjectType(apiName?: ProjectObjectType["apiName"]): ProjectObjectT
     .filter(isObjectType)
     .filter((type) => {
       if (apiName !== undefined) return type.apiName === apiName;
-      const localName = type.apiName.split(".").at(-1)?.toLowerCase();
+      const localName = type.apiName.slice(type.apiName.lastIndexOf(".") + 1).toLowerCase();
       return localName === "vmvehiclemanagementbyproject" ||
         localName === "vehiclemanagementbyproject";
     });
