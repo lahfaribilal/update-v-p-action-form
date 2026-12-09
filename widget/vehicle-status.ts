@@ -41,6 +41,10 @@ export function getStatusColor(status: string): string | undefined {
 }
 export const operationalOptions: readonly string[] = ["0%", "25%", "50%", "75%", "100%"];
 
+export function requiresOperational(status: string): boolean {
+  return status.trim().toLowerCase() === "functional partial";
+}
+
 export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> {
   const values = new Set<string>();
   for await (const mapping of client(HiddenVehicleManagementDropdownMapping).asyncIter({
@@ -184,7 +188,7 @@ export async function submitStatusUpdate(
     The_Project: project,
     Project_Projection: scope,
     Action_status: fields.status,
-    new_parameter1: fields.operational,
+    new_parameter1: requiresOperational(fields.status) ? fields.operational : "",
     StartDate: fields.startDate,
     EndDate: fields.endDate,
     Histoic: fields.historic.trim() ? fields.historic : null,

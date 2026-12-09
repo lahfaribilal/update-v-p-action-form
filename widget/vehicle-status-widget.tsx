@@ -6,6 +6,7 @@ import {
   loadProjectSelection,
   loadStatusOptions,
   operationalOptions,
+  requiresOperational,
   searchTechnicalEvents,
   submitStatusUpdate,
   type ProjectSelection,
@@ -118,12 +119,12 @@ function StatusValue({ value }: { value: string }) {
   );
 }
 
-function StatusField({ options, initialValue = "", onSelect }: {
+function StatusField({ options, value, initialValue = "", onSelect }: {
   options: readonly string[];
+  value: string;
   initialValue?: string;
-  onSelect: () => void;
+  onSelect: (status: string) => void;
 }) {
-  const [value, setValue] = useState(() => getInitialChoice(options, initialValue));
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
@@ -133,9 +134,8 @@ function StatusField({ options, initialValue = "", onSelect }: {
   }
 
   function select(status: string) {
-    setValue(status);
     setOpen(false);
-    onSelect();
+    onSelect(status);
   }
 
   useEffect(() => {
@@ -145,7 +145,6 @@ function StatusField({ options, initialValue = "", onSelect }: {
   return (
     <div className="field">
       <label id="status-label" htmlFor="status">Status<span className="required" aria-hidden="true"> *</span></label>
-      <input type="hidden" name="status" value={value} />
       <button id="status" type="button" className="status-trigger" role="combobox"
         aria-labelledby="status-label status-value" aria-required="true" aria-expanded={open}
         aria-controls={open ? "status-options" : undefined}
@@ -210,6 +209,8 @@ function ChoiceField({ name, label, options, initialValue = "" }: {
 }
 
 function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, blockingMessage, onSubmit }: StatusFormProps) {
+  const [status, setStatus] = useState(() => getInitialChoice(statusOptions, initialFields?.status ?? ""));
+  const showOperational = requiresOperational(status);
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
   const [teSearch, setTeSearch] = useState<{ query: string; options?: string[] }>();
@@ -259,13 +260,12 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
     if (!form || disabled || inFlight.current) return;
 
     const data = new FormData(form);
-    const status = String(data.get("status") ?? "");
     const operational = String(data.get("operational") ?? "");
     const startDate = dateOverride?.startDate ?? String(data.get("startDate") ?? "");
     const endDate = dateOverride?.endDate ?? String(data.get("endDate") ?? "");
     const messages: string[] = [];
     if (!statusOptions.includes(status)) messages.push("Select a status.");
-    if (!operationalOptions.includes(operational)) messages.push("Select an operational percentage.");
+    if (showOperational && !operationalOptions.includes(operational)) messages.push("Select an operational percentage.");
     if (!startDate) messages.push("Enter a start date.");
     if (!endDate) messages.push("Enter an end date.");
     if (messages.length > 0) {
@@ -320,8 +320,13 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           {blockingMessage && <p className="notice" role="status">{blockingMessage}</p>}
 
           <fieldset disabled={disabled} aria-label="Vehicle status details">
-            <StatusField options={statusOptions} initialValue={initialFields?.status} onSelect={() => setSubmission(undefined)} />
-            <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
+            <StatusField options={statusOptions} value={status} initialValue={initialFields?.status} onSelect={(value) => {
+              setStatus(value);
+              setSubmission(undefined);
+            }} />
+            {showOperational && (
+              <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
+            )}
 
             {!dateOverride && (
               <div className="field-pair">
