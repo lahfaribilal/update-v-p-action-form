@@ -21,5 +21,10 @@ export default defineConfig({
       type: "string",
     },
   },
-  events: {},
+  events: {
+    viewHelpStatusInterface: {
+      displayName: "View help status interface",
+      parameterUpdateIds: [],
+    },
+  },
 });

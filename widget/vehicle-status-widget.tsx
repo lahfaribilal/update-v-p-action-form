@@ -18,7 +18,7 @@ import config from "./vehicle-status.config";
 const useWidgetContext = useFoundryWidgetContext.withTypes<typeof config>();
 
 export function VehicleStatusWidget() {
-  const { parameters } = useWidgetContext();
+  const { parameters, emitEvent } = useWidgetContext();
   const projectSet = parameters.values.projectConcerned?.objectSet;
   const statusScope = parameters.values.statusScope;
   const [selection, setSelection] = useState<ProjectSelection>();
@@ -88,6 +88,7 @@ export function VehicleStatusWidget() {
       dateOverride={getDateOverride(statusScope)}
       blockingMessage={blockingMessage}
       onSubmit={submit}
+      onViewHelp={() => emitEvent("viewHelpStatusInterface", { parameterUpdates: {} })}
     />
   );
 }
@@ -99,6 +100,7 @@ interface StatusFormProps {
   dateOverride: ReturnType<typeof getDateOverride>;
   blockingMessage: string | undefined;
   onSubmit: (fields: StatusUpdateFields) => Promise<string[]>;
+  onViewHelp: () => void;
 }
 
 type Submission = { type: "saving" | "saved" } | { type: "error"; messages: string[] };
@@ -208,7 +210,7 @@ function ChoiceField({ name, label, options, initialValue = "" }: {
   );
 }
 
-function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, blockingMessage, onSubmit }: StatusFormProps) {
+function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, blockingMessage, onSubmit, onViewHelp }: StatusFormProps) {
   const [status, setStatus] = useState(() => getInitialChoice(statusOptions, initialFields?.status ?? ""));
   const showOperational = requiresOperational(status);
   const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
@@ -308,6 +310,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
     <main className="widget" aria-labelledby="widget-title">
       <header className="widget-header">
         <h1 id="widget-title">Update vehicle status</h1>
+        <button className="help-button" type="button" onClick={onViewHelp}>View help status interface</button>
       </header>
 
       <form onChange={() => !saving && setSubmission(undefined)}>

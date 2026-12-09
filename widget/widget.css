@@ -25,7 +25,14 @@ body { margin: 0; }
   padding: 24px clamp(16px, 4vw, 28px) 20px;
 }
 
-.widget-header { margin-bottom: 18px; }
+.widget-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 18px;
+}
 
 h1 {
   margin: 0;
@@ -119,6 +126,8 @@ button {
 button:disabled { cursor: default; opacity: 0.55; }
 .primary { min-height: 42px; color: #fff; background: var(--accent); }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
+.help-button { color: var(--accent-hover); background: #fff; border-color: var(--border); }
+.help-button:hover { background: var(--accent-surface); }
 .status-trigger {
   display: flex;
   align-items: center;
