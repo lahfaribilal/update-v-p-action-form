@@ -1,5 +1,5 @@
 import { useFoundryWidgetContext } from "@osdk/widget.client-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import {
   getDateOverride,
   getStatusColor,
@@ -254,11 +254,10 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
     };
   }, [query, showTeSuggestions]);
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (disabled || inFlight.current) return;
+  async function submit(event: MouseEvent<HTMLButtonElement>) {
+    const form = event.currentTarget.form;
+    if (!form || disabled || inFlight.current) return;
 
-    const form = event.currentTarget;
     const data = new FormData(form);
     const status = String(data.get("status") ?? "");
     const operational = String(data.get("operational") ?? "");
@@ -311,7 +310,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
         <h1 id="widget-title">Update vehicle status</h1>
       </header>
 
-      <form noValidate onSubmit={submit} onChange={() => !saving && setSubmission(undefined)}>
+      <form onChange={() => !saving && setSubmission(undefined)}>
         <div className="project">
           <span id="project-label">Project concerned</span>
           <output aria-labelledby="project-label">{projectLabel ?? "No project selected"}</output>
@@ -437,7 +436,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           )}
           {submission?.type === "saving" && <p className="notice" role="status">Submitting to Foundry…</p>}
           {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
-          <button className="primary" type="submit" disabled={disabled}>
+          <button className="primary" type="button" onClick={submit} disabled={disabled}>
             {saving ? "Submitting…" : "Submit update"}
           </button>
         </footer>
