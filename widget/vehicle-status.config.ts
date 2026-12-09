@@ -2,6 +2,15 @@ import * as sdk from "@custom-widget/sdk";
 import type { ObjectTypeDefinition } from "@osdk/client";
 import { defineConfig } from "@osdk/widget.client";
 
+export interface Option {
+  value: string;
+  label: string;
+}
+
+export const statusOptions: readonly Option[] = [];
+export const operationalOptions: readonly Option[] = [];
+export const teOptions: readonly Option[] = [];
+
 type ProjectObjectType = NonNullable<
   sdk.vmCreateProjection.ParamsDefinition["The_Project"]["type"]["__OsdkTargetType"]
 >;
