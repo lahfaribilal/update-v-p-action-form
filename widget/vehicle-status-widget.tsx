@@ -2,6 +2,7 @@ import { useFoundryWidgetContext } from "@osdk/widget.client-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   getDateOverride,
+  getStatusColor,
   loadProjectSelection,
   loadStatusOptions,
   operationalOptions,
@@ -101,14 +102,102 @@ interface StatusFormProps {
 
 type Submission = { type: "saving" | "saved" } | { type: "error"; messages: string[] };
 
+function getInitialChoice(options: readonly string[], initialValue: string): string {
+  if (options.includes(initialValue)) return initialValue;
+  const matches = options.filter((value) => value.toLowerCase() === initialValue.toLowerCase());
+  return matches.length === 1 ? matches[0] : "";
+}
+
+function StatusValue({ value }: { value: string }) {
+  const color = getStatusColor(value);
+  return (
+    <>
+      {color && <span className="status-swatch" style={{ backgroundColor: color }} aria-hidden="true" />}
+      <span>{value}</span>
+    </>
+  );
+}
+
+function StatusField({ options, initialValue = "", onSelect }: {
+  options: readonly string[];
+  initialValue?: string;
+  onSelect: () => void;
+}) {
+  const [value, setValue] = useState(() => getInitialChoice(options, initialValue));
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  function openMenu(index: number) {
+    setActiveIndex(index);
+    setOpen(true);
+  }
+
+  function select(status: string) {
+    setValue(status);
+    setOpen(false);
+    onSelect();
+  }
+
+  useEffect(() => {
+    if (open) document.getElementById(`status-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex]);
+
+  return (
+    <div className="field">
+      <label id="status-label" htmlFor="status">Status<span className="required" aria-hidden="true"> *</span></label>
+      <input type="hidden" name="status" value={value} />
+      <button id="status" type="button" className="status-trigger" role="combobox"
+        aria-labelledby="status-label status-value" aria-required="true" aria-expanded={open}
+        aria-controls={open ? "status-options" : undefined}
+        aria-activedescendant={open && options[activeIndex] ? `status-option-${activeIndex}` : undefined}
+        onClick={() => open ? setOpen(false) : openMenu(Math.max(0, options.indexOf(value)))}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (!open) {
+              const index = options.indexOf(value);
+              openMenu(index >= 0 ? index : event.key === "ArrowUp" ? options.length - 1 : 0);
+            } else {
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setActiveIndex(Math.max(0, Math.min(options.length - 1, activeIndex + step)));
+            }
+          } else if (open && event.key === "Escape") {
+            event.preventDefault();
+            setOpen(false);
+          } else if (open && (event.key === "Enter" || event.key === " ") && options[activeIndex]) {
+            event.preventDefault();
+            select(options[activeIndex]);
+          }
+        }}
+      >
+        <span id="status-value" className="status-value">
+          {value ? <StatusValue value={value} /> : initialValue ? `Select an option (stored: ${initialValue})` : "Select an option"}
+        </span>
+      </button>
+      {open && (
+        <ul id="status-options" className="picker-options" role="listbox" aria-labelledby="status-label">
+          {options.map((status, index) => (
+            <li key={status} role="presentation">
+              <button type="button" role="option" tabIndex={-1} id={`status-option-${index}`}
+                className="status-value" aria-selected={status === value} data-active={index === activeIndex}
+                onPointerDown={(event) => event.preventDefault()} onClick={() => select(status)}
+              ><StatusValue value={status} /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function ChoiceField({ name, label, options, initialValue = "" }: {
   name: string;
   label: string;
   options: readonly string[];
   initialValue?: string;
 }) {
-  const caseMatches = options.filter((value) => value.toLowerCase() === initialValue.toLowerCase());
-  const selected = options.includes(initialValue) ? initialValue : caseMatches.length === 1 ? caseMatches[0] : "";
+  const selected = getInitialChoice(options, initialValue);
   return (
     <div className="field">
       <label htmlFor={name}>{label}<span className="required" aria-hidden="true"> *</span></label>
@@ -244,7 +333,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
           {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
 
           <fieldset disabled={disabled} aria-label="Vehicle status details">
-            <ChoiceField name="status" label="Status" options={statusOptions} initialValue={initialFields?.status} />
+            <StatusField options={statusOptions} initialValue={initialFields?.status} onSelect={() => setSubmission(undefined)} />
             <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
 
             {!dateOverride && (
@@ -309,7 +398,7 @@ function StatusForm({ projectLabel, initialFields, statusOptions, dateOverride, 
                 }}
               />
               {showTeList && (
-                <ul id="te-suggestions" className="te-suggestions" role="listbox" aria-label="Technical event suggestions">
+                <ul id="te-suggestions" className="picker-options" role="listbox" aria-label="Technical event suggestions">
                   {teChoices.map((title, index) => (
                     <li key={title} role="presentation">
                       <button type="button" role="option" tabIndex={-1} id={`te-option-${index}`}

@@ -15,24 +15,30 @@ export const client = createClient(
   createFoundryWidgetTokenProvider(),
 );
 
-const statusOrder = [
-  "Customer Usage",
-  "Functional partial",
-  "Blocking point",
-  "Workshop activities",
-  "In transit / Shipment",
-  "Flying Test",
-  "Update xCU",
-  "Commissioning Phase 1",
-  "Commissioning Phase 2",
-  "Commissioning Phase 3",
-  "Commissioning Phase 4",
-  "Commissioning Phase 5",
-  "General Assembly",
-  "Scrapped",
+const statusColors = [
+  ["Customer Usage", "#238551"],
+  ["Functional partial", "#C87619"],
+  ["Blocking point", "#CD4246"],
+  ["Workshop activities", "#7A542E"],
+  ["In transit / Shipment", "#2D72D2"],
+  ["Flying Test", "#3FA6DA"],
+  ["Update xCU", "#184A90"],
+  ["Commissioning Phase 1", "#5C255C"],
+  ["Commissioning Phase 2", "#7C327C"],
+  ["Commissioning Phase 3", "#9D3F9D"],
+  ["Commissioning Phase 4", "#BD6BBD"],
+  ["Commissioning Phase 5", "#D69FD6"],
+  ["General Assembly", "#5F6B7C"],
+  ["Scrapped", "#404854"],
 ];
 
-const statusRanks = new Map(statusOrder.map((value, index) => [value.toLowerCase(), index]));
+const statusPresentation = new Map(
+  statusColors.map(([value, color], rank) => [value.toLowerCase(), { color, rank }]),
+);
+
+export function getStatusColor(status: string): string | undefined {
+  return statusPresentation.get(status.toLowerCase())?.color;
+}
 export const operationalOptions: readonly string[] = ["0%", "25%", "50%", "75%", "100%"];
 
 export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> {
@@ -44,8 +50,8 @@ export async function loadStatusOptions(signal: AbortSignal): Promise<string[]> 
     if (mapping.newStatus?.trim()) values.add(mapping.newStatus);
   }
   return [...values].sort((left, right) => {
-    const leftRank = statusRanks.get(left.toLowerCase()) ?? statusOrder.length;
-    const rightRank = statusRanks.get(right.toLowerCase()) ?? statusOrder.length;
+    const leftRank = statusPresentation.get(left.toLowerCase())?.rank ?? statusColors.length;
+    const rightRank = statusPresentation.get(right.toLowerCase())?.rank ?? statusColors.length;
     return leftRank - rightRank || left.localeCompare(right);
   });
 }
