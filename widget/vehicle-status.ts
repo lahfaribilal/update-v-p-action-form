@@ -39,7 +39,7 @@ const statusPresentation = new Map(
 export function getStatusColor(status: string): string | undefined {
   return statusPresentation.get(status.toLowerCase())?.color;
 }
-export const operationalOptions: readonly string[] = ["0%", "25%", "50%", "75%", "100%"];
+export const operationalOptions: readonly string[] = ["25%", "50%", "75%"];
 
 export function requiresOperational(status: string): boolean {
   return status.trim().toLowerCase() === "functional partial";
