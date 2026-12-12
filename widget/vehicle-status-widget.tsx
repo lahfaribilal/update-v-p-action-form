@@ -439,15 +439,13 @@ function StatusForm({
               )}
             </div>
 
-            <div className="field-pair">
-              <div className="field">
-                <label htmlFor="location">Location</label>
-                <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
-              </div>
-              <div className="field">
-                <label htmlFor="troubleshooting">Troubleshooting</label>
-                <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
-              </div>
+            <div className="field">
+              <label htmlFor="location">Location</label>
+              <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
+            </div>
+            <div className="field">
+              <label htmlFor="troubleshooting">Troubleshooting</label>
+              <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
             </div>
           </fieldset>
         </div>
