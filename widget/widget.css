@@ -32,46 +32,26 @@ body { margin: 0; font: 0.8125rem/1.4 'Segoe UI', system-ui, sans-serif; }
   align-items: center;
   gap: 4px 8px;
   padding: 9px var(--gutter);
-  background: linear-gradient(110deg, #173a43, #15575a);
-  color: #fff;
 }
 
 h1 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
   margin: 0;
   font-size: clamp(1rem, 3vw, 1.125rem);
-  font-weight: 680;
+  font-weight: 650;
   line-height: 1.25;
-}
-
-.status-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 25px;
-  height: 25px;
-  flex: none;
-  border: 1px solid #ffffff3d;
-  border-radius: 7px;
-  background: #ffffff14;
-  color: #a7ece0;
-  font: 1rem/1 system-ui, sans-serif;
 }
 
 .help-trigger {
   min-height: 28px;
   padding: 2px 7px;
-  border-color: #ffffff55;
   border-radius: 6px;
-  background: #ffffff0d;
-  color: #f1fcfb;
+  background: transparent;
+  color: #38586c;
   font-size: 0.75rem;
   font-weight: 500;
 }
 
-.help-trigger:hover { background: #ffffff22; }
-.help-trigger:focus-visible { outline-color: #a7ece0; }
+.help-trigger:hover { background: #e8eef2; }
 
 .widget form {
   display: grid;
@@ -98,9 +78,9 @@ h1 {
   align-items: center;
   flex-wrap: wrap;
   gap: 3px 9px;
-  padding: 6px var(--gutter);
-  background: #edf6f5;
-  border-bottom: 1px solid #d4e5e4;
+  padding: 7px var(--gutter);
+  background: var(--surface);
+  border-block: 1px solid var(--border);
 }
 
 label {
@@ -113,14 +93,8 @@ label {
 .project output {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  padding: 1px 6px 1px 4px;
-  border: 1px solid #d1e3e2;
-  border-radius: 5px;
-  background: #fff;
-  color: #23454a;
-  font-size: 0.75rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -131,8 +105,8 @@ label {
   flex: 0 0 14px;
   height: 14px;
   border-radius: 3px;
-  background: #e0f1ee;
-  color: #176961;
+  background: #e1ecf9;
+  color: #235c97;
   font-size: 0.5625rem;
 }
 
@@ -183,13 +157,7 @@ button {
 }
 
 button:disabled { cursor: default; opacity: 0.55; }
-.primary {
-  border-color: #056c67;
-  border-radius: 6px;
-  color: #fff;
-  background: linear-gradient(180deg, #087d76, #076b66);
-  box-shadow: 0 1px 2px #173a4324;
-}
+.primary { color: #fff; background: var(--accent); border-radius: 6px; }
 .primary:hover:not(:disabled) { background: var(--accent-hover); }
 .secondary { color: inherit; background: #fff; border-color: var(--control-border); border-radius: 6px; }
 .secondary:hover:not(:disabled) { background: #e8eef2; }
@@ -200,8 +168,8 @@ button:disabled { cursor: default; opacity: 0.55; }
   gap: 6px;
   padding: 4px 8px;
   color: inherit;
-  background: #f6fbfa;
-  border-color: #a9c8c5;
+  background: #fff;
+  border-color: var(--control-border);
   border-radius: 6px;
   font-weight: 400;
   text-align: left;
@@ -219,8 +187,7 @@ button:disabled { cursor: default; opacity: 0.55; }
 
 .status-value { display: flex; align-items: center; gap: 7px; min-width: 0; overflow-wrap: anywhere; }
 .status-swatch { width: 9px; height: 9px; flex: none; border-radius: 2px; }
-.status-trigger .status-swatch { margin-inline: 2px; box-shadow: 0 0 0 2px #dbe9e7; }
-.status-trigger:hover:not(:disabled) { background: #edf7f5; }
+.status-trigger:hover:not(:disabled) { background: var(--surface); }
 
 .picker-options {
   max-height: 10rem;
@@ -259,16 +226,15 @@ button:disabled { cursor: default; opacity: 0.55; }
   gap: 2px;
   max-width: 100%;
   padding-left: 5px;
-  border: 1px solid #d6e7e4;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #f0f8f6;
-  color: #264f50;
+  background: #f0f4f7;
   font-size: 0.6875rem;
   overflow-wrap: anywhere;
 }
 
 .te-list button { min-height: 24px; min-width: 24px; padding: 0; color: inherit; background: transparent; }
-.te-list button:hover:not(:disabled) { background: #dceeea; }
+.te-list button:hover:not(:disabled) { background: #e1e8ee; }
 
 .notice {
   margin: 0;
@@ -302,6 +268,5 @@ button:disabled { cursor: default; opacity: 0.55; }
 }
 
 @media (max-width: 289px) {
-  .status-icon { display: none; }
   .field-pair { grid-template-columns: 1fr; }
 }
