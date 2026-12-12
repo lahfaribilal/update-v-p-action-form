@@ -25,10 +25,6 @@ body { margin: 0; font: 0.8125rem/1.4 'Segoe UI', system-ui, sans-serif; }
   margin-inline: auto;
 }
 
-@media (max-width: 40rem) {
-  .widget { height: 100vh; height: 100dvh; }
-}
-
 .widget-header {
   display: flex;
   flex-wrap: wrap;
@@ -59,7 +55,6 @@ h1 {
 .help-trigger:hover { background: #e8eef2; }
 
 .widget form {
-  flex: 1 1 auto;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   min-height: 0;
