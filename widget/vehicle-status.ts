@@ -184,21 +184,23 @@ export async function submitStatusUpdate(
   scope: string,
   fields: StatusUpdateFields,
 ): Promise<string[]> {
-  const parameters: vmCreateProjection.Params = {
+  const parameters = {
     The_Project: project,
     Project_Projection: scope,
     Action_status: fields.status,
-    new_parameter1: requiresOperational(fields.status) ? fields.operational : "",
+    ...(requiresOperational(fields.status) ? { new_parameter1: fields.operational } : {}),
     StartDate: fields.startDate,
     EndDate: fields.endDate,
     Histoic: fields.historic.trim() ? fields.historic : null,
     location: fields.location.trim() ? fields.location : null,
     TE: fields.te,
     Troubleshooting: fields.troubleshooting.trim() ? fields.troubleshooting : null,
-  };
+  } satisfies Omit<vmCreateProjection.Params, "new_parameter1">
+    & Partial<Pick<vmCreateProjection.Params, "new_parameter1">>;
 
   try {
-    await client(vmCreateProjection).applyAction(parameters, {
+    // The action defaults this parameter from the project when it is hidden, even if the SDK type requires it.
+    await client(vmCreateProjection).applyAction(parameters as vmCreateProjection.Params, {
       $returnEdits: true,
     });
     return [];
