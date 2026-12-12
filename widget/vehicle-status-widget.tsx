@@ -1,8 +1,9 @@
 import { useFoundryWidgetContext } from "@osdk/widget.client-react";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   getDateOverride,
   getStatusColor,
+  hasStatusChanges,
   loadProjectSelection,
   loadStatusOptions,
   operationalOptions,
@@ -196,18 +197,19 @@ function StatusField({ options, value, initialValue = "", onSelect }: {
   );
 }
 
-function ChoiceField({ name, label, options, initialValue = "" }: {
+function ChoiceField({ name, label, options, value, initialValue = "", onChange }: {
   name: string;
   label: string;
   options: readonly string[];
+  value: string;
   initialValue?: string;
+  onChange: (value: string) => void;
 }) {
-  const selected = getInitialChoice(options, initialValue);
   return (
     <div className="field">
       <label htmlFor={name}>{label}<span className="required" aria-hidden="true"> *</span></label>
-      <select id={name} name={name} defaultValue={selected} required>
-        <option value="" disabled>{initialValue && !selected ? `Stored: ${initialValue}` : "Select"}</option>
+      <select id={name} name={name} value={value} onChange={(event) => onChange(event.target.value)} required>
+        <option value="" disabled>{initialValue && !getInitialChoice(options, initialValue) ? `Stored: ${initialValue}` : "Select"}</option>
         {options.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
     </div>
@@ -218,17 +220,29 @@ function StatusForm({
   projectLabel, initialFields, statusOptions, dateOverride, blockingMessage,
   onSubmit, onViewHelp, onUpdateSucceeded, onClose,
 }: StatusFormProps) {
-  const [status, setStatus] = useState(() => getInitialChoice(statusOptions, initialFields?.status ?? ""));
+  const [baseline, setBaseline] = useState<StatusUpdateFields>(() => ({
+    status: getInitialChoice(statusOptions, initialFields?.status ?? ""),
+    operational: getInitialChoice(operationalOptions, initialFields?.operational ?? ""),
+    startDate: dateOverride?.startDate ?? "",
+    endDate: dateOverride?.endDate ?? "",
+    historic: (initialFields?.historic ?? "").replace(/\r\n?/g, "\n"),
+    location: (initialFields?.location ?? "").replace(/[\r\n]/g, ""),
+    te: initialFields?.te ?? [],
+    troubleshooting: (initialFields?.troubleshooting ?? "").replace(/[\r\n]/g, ""),
+  }));
+  const [draft, setDraft] = useState(baseline);
+  const { status, operational, startDate, endDate, te } = draft;
   const showOperational = requiresOperational(status);
-  const [te, setTe] = useState<string[]>(() => initialFields?.te ?? []);
   const [teInput, setTeInput] = useState("");
   const [teSearch, setTeSearch] = useState<{ query: string; options?: string[] }>();
   const [teOpen, setTeOpen] = useState(false);
   const [activeTeIndex, setActiveTeIndex] = useState(-1);
   const [submission, setSubmission] = useState<Submission>();
   const inFlight = useRef(false);
+  const feedback = useRef<HTMLDivElement>(null);
   const saving = submission?.type === "saving";
   const disabled = saving || blockingMessage !== undefined;
+  const changed = hasStatusChanges(baseline, draft);
   const query = teInput.trim();
   const teMatches = teSearch?.query === query ? teSearch.options : undefined;
   const teChoices = teMatches?.filter((value) => !te.includes(value)) ?? [];
@@ -240,12 +254,20 @@ function StatusForm({
     if (activeTeId) document.getElementById(activeTeId)?.scrollIntoView({ block: "nearest" });
   }, [activeTeId]);
 
+  useEffect(() => {
+    feedback.current?.scrollIntoView({ block: "nearest" });
+  }, [submission]);
+
+  function updateField<Field extends keyof StatusUpdateFields>(field: Field, value: StatusUpdateFields[Field]) {
+    setDraft((current) => ({ ...current, [field]: value }));
+    setSubmission(undefined);
+  }
+
   function addTechnicalEvent(title: string) {
-    setTe((selected) => selected.includes(title) ? selected : [...selected, title]);
+    if (!te.includes(title)) updateField("te", [...te, title]);
     setTeInput("");
     setTeOpen(false);
     setActiveTeIndex(-1);
-    setSubmission(undefined);
   }
 
   useEffect(() => {
@@ -264,14 +286,9 @@ function StatusForm({
     };
   }, [query, showTeSuggestions]);
 
-  async function submit(event: MouseEvent<HTMLButtonElement>) {
-    const form = event.currentTarget.form;
-    if (!form || disabled || inFlight.current) return;
+  async function submit() {
+    if (!changed || disabled || inFlight.current) return;
 
-    const data = new FormData(form);
-    const operational = String(data.get("operational") ?? "");
-    const startDate = dateOverride?.startDate ?? String(data.get("startDate") ?? "");
-    const endDate = dateOverride?.endDate ?? String(data.get("endDate") ?? "");
     const messages: string[] = [];
     if (!statusOptions.includes(status)) messages.push("Select a status.");
     if (showOperational && !operationalOptions.includes(operational)) messages.push("Select an operational percentage.");
@@ -282,21 +299,10 @@ function StatusForm({
       return;
     }
 
-    const fields: StatusUpdateFields = {
-      status,
-      operational,
-      startDate,
-      endDate,
-      historic: String(data.get("historic") ?? ""),
-      location: String(data.get("location") ?? ""),
-      te,
-      troubleshooting: String(data.get("troubleshooting") ?? ""),
-    };
-
     inFlight.current = true;
     setSubmission({ type: "saving" });
     try {
-      const messages = await onSubmit(fields);
+      const messages = await onSubmit(draft);
       if (messages.length > 0) {
         setSubmission({ type: "error", messages });
         return;
@@ -311,6 +317,7 @@ function StatusForm({
       inFlight.current = false;
     }
     setTeInput("");
+    setBaseline(draft);
     setSubmission({ type: "saved" });
     onUpdateSucceeded();
   }
@@ -323,7 +330,7 @@ function StatusForm({
           aria-label="View help status interface" title="View help status interface">Status help</button>
       </header>
 
-      <form onChange={() => !saving && setSubmission(undefined)}>
+      <form onSubmit={(event) => event.preventDefault()}>
         <div className="project">
           <span id="project-label">Project concerned</span>
           <output aria-labelledby="project-label">
@@ -337,12 +344,10 @@ function StatusForm({
 
           <fieldset disabled={disabled} aria-label="Vehicle status details">
             <div className={showOperational ? "field-pair status-fields" : undefined}>
-              <StatusField options={statusOptions} value={status} initialValue={initialFields?.status} onSelect={(value) => {
-                setStatus(value);
-                setSubmission(undefined);
-              }} />
+              <StatusField options={statusOptions} value={status} initialValue={initialFields?.status} onSelect={(value) => updateField("status", value)} />
               {showOperational && (
-                <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
+                <ChoiceField name="operational" label="%Operational" options={operationalOptions} value={operational}
+                  initialValue={initialFields?.operational} onChange={(value) => updateField("operational", value)} />
               )}
             </div>
 
@@ -350,18 +355,21 @@ function StatusForm({
               <div className="field-pair date-fields">
                 <div className="field">
                   <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
-                  <input id="startDate" name="startDate" type="date" required />
+                  <input id="startDate" name="startDate" type="date" value={startDate}
+                    onChange={(event) => updateField("startDate", event.target.value)} required />
                 </div>
                 <div className="field">
                   <label htmlFor="endDate">End Date<span className="required" aria-hidden="true"> *</span></label>
-                  <input id="endDate" name="endDate" type="date" required />
+                  <input id="endDate" name="endDate" type="date" value={endDate}
+                    onChange={(event) => updateField("endDate", event.target.value)} required />
                 </div>
               </div>
             )}
 
             <div className="field">
               <label htmlFor="historic">Historic</label>
-              <textarea id="historic" name="historic" rows={2} defaultValue={initialFields?.historic ?? ""} />
+              <textarea id="historic" name="historic" rows={2} value={draft.historic}
+                onChange={(event) => updateField("historic", event.target.value)} />
             </div>
 
             <div className="field">
@@ -428,10 +436,8 @@ function StatusForm({
                     return (
                       <li key={value}>
                         <span>{label}</span>
-                        <button type="button" aria-label={`Remove ${label}`} onClick={() => {
-                          setTe(te.filter((entry) => entry !== value));
-                          setSubmission(undefined);
-                        }}>×</button>
+                        <button type="button" aria-label={`Remove ${label}`}
+                          onClick={() => updateField("te", te.filter((entry) => entry !== value))}>×</button>
                       </li>
                     );
                   })}
@@ -441,26 +447,27 @@ function StatusForm({
 
             <div className="field">
               <label htmlFor="location">Location</label>
-              <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
+              <input id="location" name="location" value={draft.location}
+                onChange={(event) => updateField("location", event.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="troubleshooting">Troubleshooting</label>
-              <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
+              <input id="troubleshooting" name="troubleshooting" value={draft.troubleshooting}
+                onChange={(event) => updateField("troubleshooting", event.target.value)} />
             </div>
           </fieldset>
-        </div>
-
-        <footer className="widget-footer">
           {submission?.type === "error" && (
-            <div className="notice error" role="alert" tabIndex={0}>
+            <div className="notice error" role="alert" ref={feedback}>
               {submission.messages.map((message) => <p key={message}>{message}</p>)}
             </div>
           )}
-          {submission?.type === "saving" && <p className="notice" role="status">Submitting to Foundry…</p>}
-          {submission?.type === "saved" && <p className="notice success" role="status">Update submitted.</p>}
+          {submission?.type === "saved" && <div className="notice success" role="status" ref={feedback}>Update submitted.</div>}
+        </div>
+
+        <footer className="widget-footer">
           <div className="widget-footer-actions">
             <button className="secondary" type="button" onClick={onClose} disabled={saving}>Close</button>
-            <button className="primary" type="button" onClick={submit} disabled={disabled}>
+            <button className="primary" type="button" onClick={submit} disabled={disabled || !changed} aria-live="polite">
               {saving ? "Submitting…" : "Submit update"}
             </button>
           </div>

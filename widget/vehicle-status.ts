@@ -87,6 +87,22 @@ interface StatusDates {
 
 export type StatusUpdateFields = StatusFields & StatusDates;
 
+function optionalText(value: string): string | null {
+  return value.trim() ? value : null;
+}
+
+export function hasStatusChanges(saved: StatusUpdateFields, draft: StatusUpdateFields): boolean {
+  return saved.status !== draft.status
+    || (requiresOperational(draft.status) && saved.operational !== draft.operational)
+    || saved.startDate !== draft.startDate
+    || saved.endDate !== draft.endDate
+    || optionalText(saved.historic) !== optionalText(draft.historic)
+    || optionalText(saved.location) !== optionalText(draft.location)
+    || optionalText(saved.troubleshooting) !== optionalText(draft.troubleshooting)
+    || saved.te.length !== draft.te.length
+    || draft.te.some((title) => !saved.te.includes(title));
+}
+
 const currentStatusDates: StatusDates = {
   startDate: "2026-02-25",
   endDate: "2026-02-27",
@@ -192,10 +208,10 @@ export async function submitStatusUpdate(
     ...(operational?.trim() ? { new_parameter1: operational } : {}),
     StartDate: fields.startDate,
     EndDate: fields.endDate,
-    Histoic: fields.historic.trim() ? fields.historic : null,
-    location: fields.location.trim() ? fields.location : null,
+    Histoic: optionalText(fields.historic),
+    location: optionalText(fields.location),
     TE: fields.te,
-    Troubleshooting: fields.troubleshooting.trim() ? fields.troubleshooting : null,
+    Troubleshooting: optionalText(fields.troubleshooting),
   } satisfies Omit<vmCreateProjection.Params, "new_parameter1">
     & Partial<Pick<vmCreateProjection.Params, "new_parameter1">>;
 
