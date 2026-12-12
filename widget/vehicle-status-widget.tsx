@@ -318,7 +318,7 @@ function StatusForm({
   return (
     <main className="widget" aria-labelledby="widget-title">
       <header className="widget-header">
-        <h1 id="widget-title">Update vehicle status</h1>
+        <h1 id="widget-title"><span className="status-icon" aria-hidden="true">↻</span>Update vehicle status</h1>
         <button className="help-trigger" type="button" onClick={onViewHelp}
           aria-label="View help status interface" title="View help status interface">Status help</button>
       </header>
