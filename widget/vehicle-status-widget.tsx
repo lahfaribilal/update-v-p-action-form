@@ -207,7 +207,7 @@ function ChoiceField({ name, label, options, initialValue = "" }: {
     <div className="field">
       <label htmlFor={name}>{label}<span className="required" aria-hidden="true"> *</span></label>
       <select id={name} name={name} defaultValue={selected} required>
-        <option value="" disabled>{initialValue && !selected ? `Select an option (stored: ${initialValue})` : "Select an option"}</option>
+        <option value="" disabled>{initialValue && !selected ? `Stored: ${initialValue}` : "Select"}</option>
         {options.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
     </div>
@@ -319,29 +319,35 @@ function StatusForm({
     <main className="widget" aria-labelledby="widget-title">
       <header className="widget-header">
         <h1 id="widget-title">Update vehicle status</h1>
-        <button className="secondary" type="button" onClick={onViewHelp}>View help status interface</button>
+        <button className="help-trigger" type="button" onClick={onViewHelp}
+          aria-label="View help status interface" title="View help status interface">Status help</button>
       </header>
 
       <form onChange={() => !saving && setSubmission(undefined)}>
         <div className="project">
           <span id="project-label">Project concerned</span>
-          <output aria-labelledby="project-label">{projectLabel ?? "No project selected"}</output>
+          <output aria-labelledby="project-label">
+            {projectLabel && <span className="project-icon" aria-hidden="true">◆</span>}
+            <span>{projectLabel ?? "No project selected"}</span>
+          </output>
         </div>
 
         <div className="widget-fields" role="region" aria-label="Update fields" tabIndex={0}>
           {blockingMessage && <p className="notice" role="status">{blockingMessage}</p>}
 
           <fieldset disabled={disabled} aria-label="Vehicle status details">
-            <StatusField options={statusOptions} value={status} initialValue={initialFields?.status} onSelect={(value) => {
-              setStatus(value);
-              setSubmission(undefined);
-            }} />
-            {showOperational && (
-              <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
-            )}
+            <div className={showOperational ? "field-pair status-fields" : undefined}>
+              <StatusField options={statusOptions} value={status} initialValue={initialFields?.status} onSelect={(value) => {
+                setStatus(value);
+                setSubmission(undefined);
+              }} />
+              {showOperational && (
+                <ChoiceField name="operational" label="%Operational" options={operationalOptions} initialValue={initialFields?.operational} />
+              )}
+            </div>
 
             {!dateOverride && (
-              <div className="field-pair">
+              <div className="field-pair date-fields">
                 <div className="field">
                   <label htmlFor="startDate">Start Date<span className="required" aria-hidden="true"> *</span></label>
                   <input id="startDate" name="startDate" type="date" required />
@@ -355,16 +361,11 @@ function StatusForm({
 
             <div className="field">
               <label htmlFor="historic">Historic</label>
-              <textarea id="historic" name="historic" rows={3} defaultValue={initialFields?.historic ?? ""} />
+              <textarea id="historic" name="historic" rows={2} defaultValue={initialFields?.historic ?? ""} />
             </div>
 
             <div className="field">
-              <label htmlFor="location">Location</label>
-              <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
-            </div>
-
-            <div className="field">
-              <label htmlFor="te-search">TE</label>
+              <label htmlFor="te-search">Technical events</label>
               <input id="te-search" type="search" placeholder="Search technical events" value={teInput}
                 role="combobox" aria-autocomplete="list" aria-expanded={showTeList}
                 aria-controls={showTeList ? "te-suggestions" : undefined}
@@ -438,9 +439,15 @@ function StatusForm({
               )}
             </div>
 
-            <div className="field">
-              <label htmlFor="troubleshooting">Troubleshooting</label>
-              <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
+            <div className="field-pair">
+              <div className="field">
+                <label htmlFor="location">Location</label>
+                <input id="location" name="location" defaultValue={initialFields?.location ?? ""} />
+              </div>
+              <div className="field">
+                <label htmlFor="troubleshooting">Troubleshooting</label>
+                <input id="troubleshooting" name="troubleshooting" defaultValue={initialFields?.troubleshooting ?? ""} />
+              </div>
             </div>
           </fieldset>
         </div>
